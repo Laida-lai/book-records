@@ -268,7 +268,6 @@
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
   import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 
-  // 已填入您的專屬 Firebase 金鑰與組態資訊
   const firebaseConfig = {
     apiKey: "AIzaSyDhOWbq4k4gKwyzm8LNoT8Vp6vjf_OUFlk",
     authDomain: "book-records-c85d0.firebaseapp.com",
@@ -286,13 +285,12 @@
   Chart.register(ChartDataLabels);
 
   let books = [];
-  let categories = ['文學小說', '商業理財', '自我成長', '科技資訊', '歷史 / 記事'];
+  let categories = ['商業理財', '旅遊記事', '社會人文', '心理諮商', '影像紀錄', '飲食文化', '民俗信仰', '政治紀錄', '繪本', '工作管理', '健康管理', '文學小說', '歷史傳記', '知識成長'];
   let chartInstance = null;
   let isFirebaseConnected = false;
 
   const dbRef = ref(db, 'reading_data');
 
-  // 實時連線監聽
   onValue(dbRef, (snapshot) => {
     const data = snapshot.val();
     if (data) {
@@ -370,9 +368,18 @@
     const categorySelect = document.getElementById('category');
     const categoryList = document.getElementById('categoryList');
     
-    const currentSelectedCat = categorySelect.value;
+    // 記住當前已選擇的分類，防止重繪時跳掉
+    const selectedValueBeforeRender = categorySelect.value;
+
     categorySelect.innerHTML = '';
     categoryList.innerHTML = '';
+
+    // 若未選擇則預設加入空白預設提示，避免誤觸
+    const defaultOpt = document.createElement('option');
+    defaultOpt.value = "";
+    defaultOpt.textContent = "-- 請選擇書籍分類 --";
+    defaultOpt.disabled = true;
+    categorySelect.appendChild(defaultOpt);
 
     categories.forEach((cat, index) => {
       const opt = document.createElement('option');
@@ -391,8 +398,11 @@
       categoryList.appendChild(li);
     });
 
-    if (currentSelectedCat && categories.includes(currentSelectedCat)) {
-      categorySelect.value = currentSelectedCat;
+    // 恢復重繪前的選擇，若原本無選擇則維持預設提示
+    if (selectedValueBeforeRender && categories.includes(selectedValueBeforeRender)) {
+      categorySelect.value = selectedValueBeforeRender;
+    } else {
+      categorySelect.value = "";
     }
   }
 
@@ -437,6 +447,11 @@
     const rating = parseInt(document.getElementById('rating').value);
     const year = new Date(readDate).getFullYear();
 
+    if (!category) {
+      alert("請選擇書籍分類！");
+      return;
+    }
+
     if (editingId) {
       const bookIndex = books.findIndex(b => b.id === parseInt(editingId));
       if (bookIndex !== -1) {
@@ -474,6 +489,7 @@
   window.resetBookForm = function() {
     document.getElementById('editingBookId').value = '';
     document.getElementById('bookForm').reset();
+    document.getElementById('category').value = '';
     document.getElementById('readDate').valueAsDate = new Date();
 
     document.getElementById('formTitle').textContent = '新增讀書紀錄';
