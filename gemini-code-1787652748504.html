@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>歷年個人讀書紀錄</title>
+  <!-- 引入 Chart.js 及 DataLabels 插件 -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+  
+  <style>
+    :root {
+      --primary-color: #4a6fa5;
+      --warning-color: #f0ad4e;
+      --danger-color: #d9534f;
+      --bg-color: #f4f7f6;
+      --card-bg: #ffffff;
+      --text-color: #333;
+    }
+
+    body {
+      font-family: "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      margin: 0;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      text-align: center;
+      color: var(--primary-color);
+    }
+
+    .status-bar {
+      text-align: center;
+      font-size: 0.9rem;
+      color: #666;
+      margin-bottom: 15px;
+    }
+
+    .status-online { color: #2ecc71; font-weight: bold; }
+
+    .card {
+      background: var(--card-bg);
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      margin-bottom: 20px;
+    }
+
+    .grid-layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    @media (max-width: 768px) {
+      .grid-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: bold;
+    }
+
+    input, select, button {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      box-sizing: border-box;
+    }
+
+    button {
+      background-color: var(--primary-color);
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+      margin-top: 5px;
+    }
+
+    button:hover {
+      opacity: 0.9;
+    }
+
+    .btn-edit {
+      background-color: var(--warning-color);
+      width: auto;
+      padding: 4px 8px;
+    }
+
+    .btn-danger {
+      background-color: var(--danger-color);
+      width: auto;
+      padding: 4px 8px;
+    }
+
+    .btn-cancel {
+      background-color: #6c757d;
+      margin-top: 5px;
+    }
+
+    .year-selector {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.2rem;
+      font-weight: bold;
+    }
+
+    .year-selector select {
+      width: auto;
+      font-size: 1rem;
+    }
+
+    .book-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #eee;
+      padding: 10px 0;
+    }
+
+    .book-info h3 {
+      margin: 0 0 5px 0;
+    }
+
+    .book-meta {
+      font-size: 0.85rem;
+      color: #666;
+    }
+
+    .book-actions {
+      display: flex;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .rating {
+      color: #f39c12;
+    }
+
+    .chart-container {
+      position: relative;
+      max-width: 360px;
+      margin: 0 auto;
+    }
+
+    .category-tag {
+      display: inline-block;
+      background: #eef2f7;
+      color: var(--primary-color);
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 0.8rem;
+    }
+
+    .category-manage-list {
+      list-style: none;
+      padding: 0;
+    }
+
+    .category-manage-list li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h1>📚 歷年個人讀書紀錄</h1>
+  <div class="status-bar" id="syncStatus">☁️ Firebase 連線中...</div>
+
+  <!-- 年份與總覽選擇器 -->
+  <div class="card year-selector">
+    <label for="yearSelect">檢視範圍：</label>
+    <select id="yearSelect" onchange="renderApp()"></select>
+    <span><span id="statLabel">閱讀總計</span>：<span id="totalBooks">0</span> 本</span>
+  </div>
+
+  <div class="grid-layout">
+    <!-- 左側：資料輸入與分類管理 -->
+    <div>
+      <!-- 新增/編輯書籍表單 -->
+      <div class="card">
+        <h2 id="formTitle">新增讀書紀錄</h2>
+        <form id="bookForm" onsubmit="handleBookSubmit(event)">
+          <input type="hidden" id="editingBookId" value="">
+          <div class="form-group">
+            <label for="title">書名</label>
+            <input type="text" id="title" required>
+          </div>
+          <div class="form-group">
+            <label for="author">作者</label>
+            <input type="text" id="author" required>
+          </div>
+          <div class="form-group">
+            <label for="category">書籍分類</label>
+            <select id="category" required></select>
+          </div>
+          <div class="form-group">
+            <label for="readDate">閱讀完成日期</label>
+            <input type="date" id="readDate" required>
+          </div>
+          <div class="form-group">
+            <label for="rating">評分 (1-5 分)</label>
+            <select id="rating" required>
+              <option value="5">⭐⭐⭐⭐⭐ (5分)</option>
+              <option value="4">⭐⭐⭐⭐ (4分)</option>
+              <option value="3">⭐⭐⭐ (3分)</option>
+              <option value="2">⭐⭐ (2分)</option>
+              <option value="1">⭐ (1分)</option>
+            </select>
+          </div>
+          <button type="submit" id="submitBtn">儲存紀錄</button>
+          <button type="button" id="cancelBtn" class="btn-cancel" style="display: none;" onclick="resetBookForm()">取消編輯</button>
+        </form>
+      </div>
+
+      <!-- 分類管理 -->
+      <div class="card">
+        <h2>分類管理</h2>
+        <div class="form-group" style="display:flex; gap:5px;">
+          <input type="text" id="newCategoryInput" placeholder="輸入新分類名稱">
+          <button style="width: auto; white-space: nowrap;" onclick="addCategory()">新增分類</button>
+        </div>
+        <ul id="categoryList" class="category-manage-list"></ul>
+      </div>
+    </div>
+
+    <!-- 右側：數據統計圓餅圖與書籍列表 -->
+    <div>
+      <!-- 分類圓餅圖 -->
+      <div class="card">
+        <h2 id="chartTitle">閱讀類型分析</h2>
+        <div class="chart-container">
+          <canvas id="categoryChart"></canvas>
+        </div>
+      </div>
+
+      <!-- 書籍列表 -->
+      <div class="card">
+        <h2 id="listTitle">書籍清單</h2>
+        <div id="bookList"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase SDK -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+  import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+  // 已填入您的專屬 Firebase 金鑰與組態資訊
+  const firebaseConfig = {
+    apiKey: "AIzaSyDhOWbq4k4gKwyzm8LNoT8Vp6vjf_OUFlk",
+    authDomain: "book-records-c85d0.firebaseapp.com",
+    databaseURL: "https://book-records-c85d0-default-rtdb.firebaseio.com",
+    projectId: "book-records-c85d0",
+    storageBucket: "book-records-c85d0.firebasestorage.app",
+    messagingSenderId: "342508171926",
+    appId: "1:342508171926:web:b7556850cbd656f9e5c8b7",
+    measurementId: "G-L7TZ8Z32HW"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+
+  Chart.register(ChartDataLabels);
+
+  let books = [];
+  let categories = ['文學小說', '商業理財', '自我成長', '科技資訊', '歷史 / 記事'];
+  let chartInstance = null;
+  let isFirebaseConnected = false;
+
+  const dbRef = ref(db, 'reading_data');
+
+  // 實時連線監聽
+  onValue(dbRef, (snapshot) => {
+    const data = snapshot.val();
+    if (data) {
+      books = data.books || [];
+      if (data.categories && data.categories.length > 0) {
+        categories = data.categories;
+      }
+    }
+    isFirebaseConnected = true;
+    document.getElementById('syncStatus').innerHTML = '🟢 <span class="status-online">Firebase 雲端同步已連線</span>';
+    
+    localStorage.setItem('my_books', JSON.stringify(books));
+    localStorage.setItem('my_categories', JSON.stringify(categories));
+
+    updateYearOptions();
+    window.renderApp();
+  }, (error) => {
+    console.warn("Firebase 連結失敗，改用 LocalStorage 本機模式:", error);
+    document.getElementById('syncStatus').innerHTML = '🟡 雲端未連線 (使用本機儲存模式)';
+    
+    books = JSON.parse(localStorage.getItem('my_books')) || [];
+    categories = JSON.parse(localStorage.getItem('my_categories')) || categories;
+    updateYearOptions();
+    window.renderApp();
+  });
+
+  function saveData() {
+    localStorage.setItem('my_books', JSON.stringify(books));
+    localStorage.setItem('my_categories', JSON.stringify(categories));
+
+    if (isFirebaseConnected) {
+      set(dbRef, {
+        books: books,
+        categories: categories
+      }).catch((err) => {
+        console.error("同步到 Firebase 失敗:", err);
+      });
+    }
+  }
+
+  function updateYearOptions(targetValue) {
+    const yearSelect = document.getElementById('yearSelect');
+    const currentValue = targetValue || yearSelect.value || 'ALL';
+    const existingYears = [...new Set(books.map(b => b.year))].sort((a, b) => b - a);
+
+    yearSelect.innerHTML = '';
+
+    const allOpt = document.createElement('option');
+    allOpt.value = 'ALL';
+    allOpt.textContent = '🌐 所有年份總覽';
+    yearSelect.appendChild(allOpt);
+
+    existingYears.forEach(y => {
+      const opt = document.createElement('option');
+      opt.value = y;
+      opt.textContent = `${y} 年`;
+      yearSelect.appendChild(opt);
+    });
+
+    if (currentValue !== 'ALL' && existingYears.includes(parseInt(currentValue))) {
+      yearSelect.value = currentValue;
+    } else {
+      yearSelect.value = 'ALL';
+    }
+  }
+
+  window.renderApp = function() {
+    const selectedValue = document.getElementById('yearSelect').value || 'ALL';
+    renderCategories();
+    renderBookList(selectedValue);
+    renderChart(selectedValue);
+  };
+
+  function renderCategories() {
+    const categorySelect = document.getElementById('category');
+    const categoryList = document.getElementById('categoryList');
+    
+    const currentSelectedCat = categorySelect.value;
+    categorySelect.innerHTML = '';
+    categoryList.innerHTML = '';
+
+    categories.forEach((cat, index) => {
+      const opt = document.createElement('option');
+      opt.value = cat;
+      opt.textContent = cat;
+      categorySelect.appendChild(opt);
+
+      const li = document.createElement('li');
+      li.innerHTML = `
+        <span>${cat}</span>
+        <div>
+          <button class="btn-edit" onclick="editCategory(${index})">編輯</button>
+          <button class="btn-danger" onclick="deleteCategory(${index})">刪除</button>
+        </div>
+      `;
+      categoryList.appendChild(li);
+    });
+
+    if (currentSelectedCat && categories.includes(currentSelectedCat)) {
+      categorySelect.value = currentSelectedCat;
+    }
+  }
+
+  window.addCategory = function() {
+    const input = document.getElementById('newCategoryInput');
+    const val = input.value.trim();
+    if (val && !categories.includes(val)) {
+      categories.push(val);
+      input.value = '';
+      saveData();
+      window.renderApp();
+    }
+  };
+
+  window.editCategory = function(index) {
+    const oldName = categories[index];
+    const newName = prompt('請輸入新的分類名稱：', oldName);
+    if (newName && newName.trim() !== '' && newName !== oldName) {
+      categories[index] = newName.trim();
+      books.forEach(b => { if (b.category === oldName) b.category = newName.trim(); });
+      saveData();
+      window.renderApp();
+    }
+  };
+
+  window.deleteCategory = function(index) {
+    const catName = categories[index];
+    if (confirm(`確定要刪除「${catName}」分類嗎？`)) {
+      categories.splice(index, 1);
+      saveData();
+      window.renderApp();
+    }
+  };
+
+  window.handleBookSubmit = function(e) {
+    e.preventDefault();
+    const editingId = document.getElementById('editingBookId').value;
+    const title = document.getElementById('title').value.trim();
+    const author = document.getElementById('author').value.trim();
+    const category = document.getElementById('category').value;
+    const readDate = document.getElementById('readDate').value;
+    const rating = parseInt(document.getElementById('rating').value);
+    const year = new Date(readDate).getFullYear();
+
+    if (editingId) {
+      const bookIndex = books.findIndex(b => b.id === parseInt(editingId));
+      if (bookIndex !== -1) {
+        books[bookIndex] = { id: parseInt(editingId), title, author, category, readDate, year, rating };
+      }
+    } else {
+      const newBook = { id: Date.now(), title, author, category, readDate, year, rating };
+      books.push(newBook);
+    }
+
+    resetBookForm();
+    saveData();
+    updateYearOptions(year);
+    window.renderApp();
+  };
+
+  window.startEditBook = function(id) {
+    const book = books.find(b => b.id === id);
+    if (!book) return;
+
+    document.getElementById('editingBookId').value = book.id;
+    document.getElementById('title').value = book.title;
+    document.getElementById('author').value = book.author;
+    document.getElementById('category').value = book.category;
+    document.getElementById('readDate').value = book.readDate;
+    document.getElementById('rating').value = book.rating;
+
+    document.getElementById('formTitle').textContent = '編輯讀書紀錄';
+    document.getElementById('submitBtn').textContent = '更新紀錄';
+    document.getElementById('cancelBtn').style.display = 'block';
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  window.resetBookForm = function() {
+    document.getElementById('editingBookId').value = '';
+    document.getElementById('bookForm').reset();
+    document.getElementById('readDate').valueAsDate = new Date();
+
+    document.getElementById('formTitle').textContent = '新增讀書紀錄';
+    document.getElementById('submitBtn').textContent = '儲存紀錄';
+    document.getElementById('cancelBtn').style.display = 'none';
+  };
+
+  window.deleteBook = function(id) {
+    if (confirm('確定要刪除這筆讀書紀錄嗎？')) {
+      books = books.filter(b => b.id !== id);
+      if (document.getElementById('editingBookId').value == id) {
+        resetBookForm();
+      }
+      saveData();
+      const currentSelected = document.getElementById('yearSelect').value;
+      updateYearOptions(currentSelected);
+      window.renderApp();
+    }
+  };
+
+  function getFilteredBooks(selectedValue) {
+    if (selectedValue === 'ALL') {
+      return books;
+    }
+    return books.filter(b => b.year === parseInt(selectedValue));
+  }
+
+  function renderBookList(selectedValue) {
+    const bookList = document.getElementById('bookList');
+    const filteredBooks = getFilteredBooks(selectedValue);
+    const isAll = selectedValue === 'ALL';
+    
+    document.getElementById('statLabel').textContent = isAll ? '歷年累積閱讀總計' : '年度閱讀總計';
+    document.getElementById('chartTitle').textContent = isAll ? '歷年全部分類分析' : '年度閱讀類型分析';
+    document.getElementById('listTitle').textContent = isAll ? '所有書籍清單' : '書籍清單';
+    
+    document.getElementById('totalBooks').textContent = filteredBooks.length;
+    bookList.innerHTML = '';
+
+    if (filteredBooks.length === 0) {
+      bookList.innerHTML = '<p style="color:#888; text-align:center;">尚無讀書紀錄</p>';
+      return;
+    }
+
+    filteredBooks.sort((a, b) => new Date(b.readDate) - new Date(a.readDate));
+
+    filteredBooks.forEach(book => {
+      const item = document.createElement('div');
+      item.className = 'book-item';
+      item.innerHTML = `
+        <div class="book-info">
+          <h3>${book.title} <span class="category-tag">${book.category}</span></h3>
+          <div class="book-meta">
+            作者：${book.author} | 日期：${book.readDate} ${isAll ? `(${book.year}年)` : ''}
+          </div>
+          <div class="rating">${'★'.repeat(book.rating)}${'☆'.repeat(5 - book.rating)}</div>
+        </div>
+        <div class="book-actions">
+          <button class="btn-edit" onclick="startEditBook(${book.id})">編輯</button>
+          <button class="btn-danger" onclick="deleteBook(${book.id})">刪除</button>
+        </div>
+      `;
+      bookList.appendChild(item);
+    });
+  }
+
+  function renderChart(selectedValue) {
+    const filteredBooks = getFilteredBooks(selectedValue);
+    const ctx = document.getElementById('categoryChart').getContext('2d');
+
+    const categoryCounts = {};
+    filteredBooks.forEach(b => {
+      categoryCounts[b.category] = (categoryCounts[b.category] || 0) + 1;
+    });
+
+    const labels = Object.keys(categoryCounts);
+    const data = Object.values(categoryCounts);
+    const totalCount = filteredBooks.length;
+
+    if (chartInstance) {
+      chartInstance.destroy();
+    }
+
+    if (labels.length === 0) {
+      return;
+    }
+
+    chartInstance = new Chart(ctx, {
+      type: 'pie',
+      data: {
+        labels: labels,
+        datasets: [{
+          data: data,
+          backgroundColor: [
+            '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', 
+            '#9966FF', '#FF9F40', '#C9CBCF', '#833ab4', '#fd1d1d'
+          ]
+        }]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              generateLabels: function(chart) {
+                const data = chart.data;
+                if (data.labels.length && data.datasets.length) {
+                  return data.labels.map((label, i) => {
+                    const value = data.datasets[0].data[i];
+                    const percentage = totalCount > 0 ? ((value / totalCount) * 100).toFixed(1) : 0;
+                    const fillStyle = data.datasets[0].backgroundColor[i];
+                    return {
+                      text: `${label}: ${value}本 (${percentage}%)`,
+                      fillStyle: fillStyle,
+                      strokeStyle: fillStyle,
+                      lineWidth: 0,
+                      hidden: false,
+                      index: i
+                    };
+                  });
+                }
+                return [];
+              }
+            }
+          },
+          datalabels: {
+            color: '#fff',
+            font: { weight: 'bold', size: 13 },
+            formatter: (value) => {
+              const percentage = ((value / totalCount) * 100).toFixed(1);
+              return `${value}本\n(${percentage}%)`;
+            },
+            textAlign: 'center'
+          },
+          tooltip: {
+            callbacks: {
+              label: function(context) {
+                const value = context.parsed;
+                const percentage = ((value / totalCount) * 100).toFixed(1);
+                return ` ${context.label}: ${value} 本 (${percentage}%)`;
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  document.getElementById('readDate').valueAsDate = new Date();
+</script>
+</body>
+</html>
